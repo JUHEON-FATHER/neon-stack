@@ -1998,6 +1998,7 @@
         const gold = !!opts.gold;
         const speedMul = opts.speedMul || 1;
         const fullCircle = !!opts.fullCircle;
+        const diamond = !!opts.diamond;
         for (let i = 0; i < count; i++) {
           const angle = fullCircle
             ? Math.random() * Math.PI * 2
@@ -2013,6 +2014,9 @@
             life: 0,
             maxLife: 0.44 + Math.random() * 0.42,
             gold,
+            diamond: diamond && i % 2 === 0,
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 9,
             gravity: fullCircle ? 420 : 560
           });
         }
@@ -2201,8 +2205,8 @@
             placed.x + placed.w / 2,
             placed.y,
             placed.hue,
-            isDemo ? 12 : (isGolden ? 30 : (combo >= 5 ? 24 : 16)),
-            { spreadX: 1.5, gold: isGolden || combo >= 5, speedMul: isGolden ? 1.25 : 1 }
+            isDemo ? 10 : (isGolden ? 26 : (combo >= 5 ? 22 : 15)),
+            { spreadX: 1.5, gold: isGolden || combo >= 5, speedMul: isGolden ? 1.25 : 1, diamond: true }
           );
 
           if (!isDemo) {
@@ -2551,131 +2555,413 @@
         return baseScreenY - (worldY - camY);
       }
 
-      // ---------- Glass / Neon 2.5D Block Renderer ----------
+      // ---------- v6 High-Density 3D Crystal & Biome Architectural Block Renderer ----------
+      function floorRand(floor, slot) {
+        let n = (Math.imul(floor + 1, 374761393) + Math.imul(slot + 7, 668265263)) ^ 0x5bf03635;
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      }
+
+      function drawBiomeArtwork(sx, topY, w, h, hue, floor, now) {
+        // 50F+: Royal Gold Monument (brushed gold grain + symmetric arches + champagne glints)
+        if (floor >= 50) {
+          ctx.fillStyle = "rgba(255, 240, 185, 0.14)";
+          ctx.fillRect(sx, topY + 2, w, 2);
+          ctx.fillStyle = "rgba(88, 52, 6, 0.34)";
+          ctx.fillRect(sx, topY + h - 3.5, w, 3.5);
+
+          // Brushed metallic horizontal micro-grain
+          ctx.fillStyle = "rgba(255, 250, 220, 0.08)";
+          for (let gy = topY + 6; gy < topY + h - 4; gy += 4) {
+            ctx.fillRect(sx + 2, gy, w - 4, 1);
+          }
+
+          // Symmetric royal colonnade arches
+          if (w >= 26) {
+            const archSpan = 20;
+            const count = Math.max(1, Math.floor((w - 10) / archSpan));
+            const totalW = count * archSpan;
+            const startX = sx + (w - totalW) * 0.5;
+            ctx.strokeStyle = "rgba(255, 244, 196, 0.42)";
+            ctx.fillStyle = "rgba(42, 22, 4, 0.32)";
+            ctx.lineWidth = 1.15;
+            for (let i = 0; i < count; i++) {
+              const ax = startX + i * archSpan + 3;
+              const aw = archSpan - 6;
+              const ah = h - 9;
+              ctx.beginPath();
+              ctx.moveTo(ax, topY + h - 3.5);
+              ctx.lineTo(ax, topY + 9);
+              ctx.arc(ax + aw * 0.5, topY + 9, aw * 0.5, Math.PI, 0, false);
+              ctx.lineTo(ax + aw, topY + h - 3.5);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
+
+          // Subtle champagne glint
+          const glintIdx = Math.floor(floorRand(floor, 3) * 10);
+          const glintAlpha = 0.25 + 0.35 * Math.max(0, Math.sin(now * 0.004 + glintIdx));
+          const gx = sx + 8 + floorRand(floor, 9) * Math.max(4, w - 16);
+          ctx.fillStyle = `rgba(255, 252, 232, ${glintAlpha})`;
+          ctx.fillRect(gx - 2, topY + h * 0.35, 4, 1.2);
+          ctx.fillRect(gx - 0.6, topY + h * 0.35 - 1.4, 1.2, 4);
+          return;
+        }
+
+        // 30~49F: Aurora Prism Ice (faceted polyhedral ice planes + internal aurora color refraction)
+        if (floor >= 30) {
+          const prismGrad = ctx.createLinearGradient(sx, topY, sx + w, topY + h);
+          prismGrad.addColorStop(0, "rgba(120, 255, 224, 0.28)");
+          prismGrad.addColorStop(0.5, "rgba(116, 214, 255, 0.16)");
+          prismGrad.addColorStop(1, "rgba(205, 138, 255, 0.26)");
+          ctx.fillStyle = prismGrad;
+          ctx.fillRect(sx, topY, w, h);
+
+          // Polyhedral crystalline facets
+          const cuts = Math.max(2, Math.min(5, Math.floor(w / 34)));
+          const step = w / cuts;
+          for (let i = 0; i < cuts; i++) {
+            const x0 = sx + i * step;
+            const skew = (floorRand(floor, i + 2) - 0.5) * 14;
+            ctx.fillStyle = i % 2 === 0 ? "rgba(225, 255, 252, 0.18)" : "rgba(12, 44, 58, 0.2)";
+            ctx.beginPath();
+            ctx.moveTo(x0, topY);
+            ctx.lineTo(x0 + step * 0.72 + skew, topY);
+            ctx.lineTo(x0 + step * 0.42 - skew, topY + h);
+            ctx.lineTo(x0, topY + h);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "rgba(210, 255, 248, 0.3)";
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(x0 + step * 0.72 + skew, topY);
+            ctx.lineTo(x0 + step * 0.42 - skew, topY + h);
+            ctx.stroke();
+          }
+          return;
+        }
+
+        // 20~29F: Deep Space Energy Relay Core (metallic frame + rivets + central glowing plasma tube)
+        if (floor >= 20) {
+          // Dark metallic top & bottom frame rails
+          ctx.fillStyle = "rgba(8, 10, 26, 0.45)";
+          ctx.fillRect(sx, topY, w, 4.5);
+          ctx.fillRect(sx, topY + h - 4.5, w, 4.5);
+
+          // Recessed core bay + glowing plasma tube
+          if (w >= 24) {
+            const pad = Math.min(12, w * 0.14);
+            const tubeH = Math.max(5, h * 0.28);
+            const tubeY = topY + (h - tubeH) * 0.5;
+            ctx.fillStyle = "rgba(6, 6, 20, 0.58)";
+            ctx.fillRect(sx + pad, tubeY - 1.5, w - pad * 2, tubeH + 3);
+
+            const pulse = 0.72 + 0.28 * Math.sin(now * 0.006 + floor * 0.9);
+            const tubeGrad = ctx.createLinearGradient(sx + pad, tubeY, sx + w - pad, tubeY);
+            tubeGrad.addColorStop(0, `hsla(${hue}, 100%, 72%, ${0.45 * pulse})`);
+            tubeGrad.addColorStop(0.5, `hsla(${(hue + 24) % 360}, 100%, 88%, ${0.95 * pulse})`);
+            tubeGrad.addColorStop(1, `hsla(${hue}, 100%, 72%, ${0.45 * pulse})`);
+            ctx.fillStyle = tubeGrad;
+            ctx.fillRect(sx + pad + 1.5, tubeY, Math.max(2, w - pad * 2 - 3), tubeH);
+
+            // Center bright plasma filament
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * pulse})`;
+            ctx.fillRect(sx + pad + 3, tubeY + tubeH * 0.35, Math.max(1, w - pad * 2 - 6), Math.max(1.2, tubeH * 0.28));
+
+            // Metallic corner rivets
+            ctx.fillStyle = "rgba(215, 228, 255, 0.72)";
+            const rOff = 4.5;
+            ctx.fillRect(sx + rOff, topY + 2, 2, 2);
+            ctx.fillRect(sx + w - rOff - 2, topY + 2, 2, 2);
+            ctx.fillRect(sx + rOff, topY + h - 4, 2, 2);
+            ctx.fillRect(sx + w - rOff - 2, topY + h - 4, 2, 2);
+          }
+          return;
+        }
+
+        // 10~19F: Sunset Cyber City Tower (warm glowing skyscraper windows + balcony ledge + pillars)
+        if (floor >= 10) {
+          // Architectural dark glass facade tint & balcony ledge
+          ctx.fillStyle = "rgba(18, 8, 28, 0.28)";
+          ctx.fillRect(sx, topY + 3, w, h - 6);
+          ctx.fillStyle = "rgba(255, 198, 150, 0.24)";
+          ctx.fillRect(sx, topY + h - 3.5, w, 1.5);
+          ctx.fillStyle = "rgba(12, 5, 22, 0.45)";
+          ctx.fillRect(sx, topY + h - 2, w, 2);
+
+          if (w >= 20) {
+            const winW = 5.5;
+            const winGap = 5.5;
+            const stride = winW + winGap;
+            const cols = Math.floor((w - 10) / stride);
+            const startX = sx + (w - (cols * stride - winGap)) * 0.5;
+            const winH = Math.max(7, h - 13);
+            const winY = topY + 5.5;
+
+            for (let c = 0; c < cols; c++) {
+              const r = floorRand(floor, c + 11);
+              const wx = startX + c * stride;
+              if (r < 0.28) {
+                // Dark unlit reflective window
+                ctx.fillStyle = "rgba(12, 8, 24, 0.52)";
+              } else if (r < 0.68) {
+                // Warm amber-gold apartment light
+                ctx.fillStyle = "rgba(255, 224, 140, 0.88)";
+              } else if (r < 0.88) {
+                // Soft coral-pink neon room
+                ctx.fillStyle = "rgba(255, 166, 212, 0.82)";
+              } else {
+                // Cool cyan cyber office
+                ctx.fillStyle = "rgba(154, 246, 255, 0.86)";
+              }
+              ctx.fillRect(wx, winY, winW, winH);
+              if (r >= 0.28) {
+                ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+                ctx.fillRect(wx, winY, winW, 1.6);
+              }
+            }
+          }
+          return;
+        }
+
+        // 0~9F: Midnight Neon Crystal (glass core band + cyber micro-circuit traces + inner facet)
+        ctx.fillStyle = "rgba(6, 14, 34, 0.22)";
+        ctx.fillRect(sx + 2, topY + h * 0.52, Math.max(0, w - 4), h * 0.42);
+
+        if (w >= 34) {
+          // Subtle cyber circuit line & node
+          const traceY = topY + h * 0.64;
+          const seg = Math.min(26, w * 0.22);
+          ctx.strokeStyle = `hsla(${hue}, 100%, 86%, 0.42)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sx + 6, traceY);
+          ctx.lineTo(sx + 6 + seg, traceY);
+          ctx.lineTo(sx + 6 + seg + 4, traceY - 4);
+          ctx.moveTo(sx + w - 6, traceY);
+          ctx.lineTo(sx + w - 6 - seg, traceY);
+          ctx.lineTo(sx + w - 6 - seg - 4, traceY - 4);
+          ctx.stroke();
+
+          ctx.fillStyle = `hsla(${hue}, 100%, 92%, 0.72)`;
+          ctx.fillRect(sx + 5, traceY - 1, 2.2, 2.2);
+          ctx.fillRect(sx + w - 7.2, traceY - 1, 2.2, 2.2);
+        }
+      }
+
+      function drawGoldenDiamondCore(cx, cy, size, now) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(now * 0.0024);
+        // Outer faceted diamond
+        ctx.fillStyle = "rgba(255, 252, 224, 0.94)";
+        ctx.beginPath();
+        ctx.moveTo(0, -size);
+        ctx.lineTo(size * 0.78, 0);
+        ctx.lineTo(0, size);
+        ctx.lineTo(-size * 0.78, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Inner amber facet
+        ctx.fillStyle = "rgba(255, 184, 38, 0.75)";
+        ctx.beginPath();
+        ctx.moveTo(0, -size * 0.52);
+        ctx.lineTo(size * 0.4, 0);
+        ctx.lineTo(0, size * 0.52);
+        ctx.lineTo(-size * 0.4, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       function drawBlock(x, sy, w, h, hue, glow = 0, opts = {}) {
         const sx = width / 2 + x;
+        const topY = sy - h;
         const isFever = !!opts.isFever;
         const isGolden = !!opts.golden;
         const now = opts.now || 0;
+        const floor = typeof opts.floor === "number" ? opts.floor : 0;
 
-        ctx.fillStyle = "rgba(3, 6, 16, 0.36)";
-        ctx.fillRect(sx + 3, sy - 2, w + sideDepth - 2, 7);
+        // 1) Contact shadow & ambient occlusion between stacked layers
+        const aoGrad = ctx.createLinearGradient(sx, sy - 1, sx, sy + 7);
+        aoGrad.addColorStop(0, "rgba(2, 5, 14, 0.62)");
+        aoGrad.addColorStop(1, "rgba(2, 5, 14, 0)");
+        ctx.fillStyle = aoGrad;
+        ctx.fillRect(sx + 1, sy - 1, w + sideDepth - 1, 8);
 
+        // 2) Outer glow (strictly limited to active/glowing/fever/golden blocks for 60fps)
         if (glow > 0.01 || isFever || isGolden) {
           ctx.save();
           if (isGolden) {
-            ctx.shadowColor = "rgba(255, 215, 88, 0.9)";
-            ctx.shadowBlur = 22 + Math.sin(now * 0.008) * 6;
+            ctx.shadowColor = "rgba(255, 215, 88, 0.92)";
+            ctx.shadowBlur = 18 + Math.sin(now * 0.008) * 5;
           } else if (isFever) {
             ctx.shadowColor = "rgba(255, 108, 224, 0.85)";
-            ctx.shadowBlur = 22 + Math.sin(now * 0.012) * 7;
+            ctx.shadowBlur = 18 + Math.sin(now * 0.012) * 5;
           } else {
-            ctx.shadowColor = `hsla(${hue}, 100%, 64%, ${0.38 + glow * 0.58})`;
-            ctx.shadowBlur = 14 + glow * 22;
+            ctx.shadowColor = `hsla(${hue}, 100%, 64%, ${0.34 + glow * 0.56})`;
+            ctx.shadowBlur = 12 + glow * 16;
           }
           ctx.fillStyle = isGolden
-            ? "rgba(255, 218, 100, 0.2)"
+            ? "rgba(255, 218, 100, 0.22)"
             : `hsla(${hue}, 95%, 60%, 0.16)`;
-          ctx.fillRect(sx, sy - h, w, h);
+          ctx.fillRect(sx, topY, w, h);
           ctx.restore();
         }
 
-        const frontGrad = ctx.createLinearGradient(sx, sy - h, sx + w, sy);
+        // 3) Front Face Rich Glass / Crystal Gradient
+        const frontGrad = ctx.createLinearGradient(sx, topY, sx + w, sy);
         if (isGolden) {
-          frontGrad.addColorStop(0, "#fff2a6");
-          frontGrad.addColorStop(0.45, "#ffc93c");
-          frontGrad.addColorStop(1, "#c87b08");
+          frontGrad.addColorStop(0, "#fff6ba");
+          frontGrad.addColorStop(0.35, "#ffd042");
+          frontGrad.addColorStop(0.72, "#e09212");
+          frontGrad.addColorStop(1, "#9e5704");
+        } else if (floor >= 50) {
+          frontGrad.addColorStop(0, "#ffe48f");
+          frontGrad.addColorStop(0.45, "#d89c28");
+          frontGrad.addColorStop(1, "#7c4b0b");
         } else {
-          frontGrad.addColorStop(0, `hsl(${hue}, 92%, 60%)`);
-          frontGrad.addColorStop(0.55, `hsl(${(hue + 14) % 360}, 88%, 50%)`);
-          frontGrad.addColorStop(1, `hsl(${(hue + 28) % 360}, 84%, 38%)`);
+          frontGrad.addColorStop(0, `hsl(${hue}, 94%, 64%)`);
+          frontGrad.addColorStop(0.48, `hsl(${(hue + 14) % 360}, 88%, 49%)`);
+          frontGrad.addColorStop(1, `hsl(${(hue + 28) % 360}, 86%, 32%)`);
         }
         ctx.fillStyle = frontGrad;
-        ctx.fillRect(sx, sy - h, w, h);
+        ctx.fillRect(sx, topY, w, h);
 
+        // 4) Clipped Biome Artwork + Diagonal Glass Specular Sheen
         ctx.save();
         ctx.beginPath();
-        ctx.rect(sx, sy - h, w, h);
+        ctx.rect(sx, topY, w, h);
         ctx.clip();
-        const sheenShift = isGolden
-          ? (((now * 0.11) % (w + 90)) - 45)
-          : (w * 0.22);
-        const sheenGrad = ctx.createLinearGradient(
-          sx + sheenShift - 24, sy - h,
-          sx + sheenShift + 28, sy
-        );
-        sheenGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
-        sheenGrad.addColorStop(0.5, isGolden ? "rgba(255, 255, 255, 0.52)" : "rgba(255, 255, 255, 0.22)");
-        sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.fillStyle = sheenGrad;
-        ctx.fillRect(sx, sy - h, w, h);
 
-        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-        ctx.fillRect(sx, sy - h, w, Math.max(3, h * 0.22));
+        if (!isGolden) {
+          drawBiomeArtwork(sx, topY, w, h, hue, floor, now);
+        } else {
+          // Liquid gold flowing double specular bands
+          const wave1 = (((now * 0.13) % (w + 110)) - 55);
+          const wave2 = ((((now * 0.13) + (w + 110) * 0.5) % (w + 110)) - 55);
+          [wave1, wave2].forEach((shift, idx) => {
+            const g = ctx.createLinearGradient(sx + shift - 22, topY, sx + shift + 24, sy);
+            g.addColorStop(0, "rgba(255, 255, 255, 0)");
+            g.addColorStop(0.5, idx === 0 ? "rgba(255, 255, 235, 0.58)" : "rgba(255, 235, 160, 0.28)");
+            g.addColorStop(1, "rgba(255, 255, 255, 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(sx, topY, w, h);
+          });
+        }
+
+        // Diagonal crystal glass reflection band
+        if (!isGolden) {
+          const sheenOffset = w * (0.18 + floorRand(floor, 5) * 0.45);
+          const sheenGrad = ctx.createLinearGradient(
+            sx + sheenOffset - 22, topY,
+            sx + sheenOffset + 26, sy
+          );
+          sheenGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+          sheenGrad.addColorStop(0.48, "rgba(255, 255, 255, 0.24)");
+          sheenGrad.addColorStop(0.56, "rgba(255, 255, 255, 0.08)");
+          sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = sheenGrad;
+          ctx.fillRect(sx, topY, w, h);
+        }
+
+        // Top inner glass gloss strip + bottom inner contact shadow
+        ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.fillRect(sx, topY, w, Math.max(2.5, h * 0.18));
+        ctx.fillStyle = "rgba(4, 8, 22, 0.26)";
+        ctx.fillRect(sx, sy - 3, w, 3);
         ctx.restore();
 
-        const topGrad = ctx.createLinearGradient(sx, sy - h - bevelH, sx + w, sy - h);
-        if (isGolden) {
-          topGrad.addColorStop(0, "#fffbe0");
-          topGrad.addColorStop(1, "#ffd866");
+        // 5) 2.5D Top Bevel Face (bright specular lighting)
+        const topGrad = ctx.createLinearGradient(sx, topY - bevelH, sx + w, topY);
+        if (isGolden || floor >= 50) {
+          topGrad.addColorStop(0, "#fffde6");
+          topGrad.addColorStop(0.55, "#ffe17d");
+          topGrad.addColorStop(1, "#e5a928");
         } else {
-          topGrad.addColorStop(0, `hsl(${hue}, 100%, 84%)`);
-          topGrad.addColorStop(1, `hsl(${(hue + 16) % 360}, 94%, 66%)`);
+          topGrad.addColorStop(0, `hsl(${hue}, 100%, 89%)`);
+          topGrad.addColorStop(0.55, `hsl(${(hue + 10) % 360}, 98%, 76%)`);
+          topGrad.addColorStop(1, `hsl(${(hue + 20) % 360}, 92%, 62%)`);
         }
         ctx.fillStyle = topGrad;
         ctx.beginPath();
-        ctx.moveTo(sx, sy - h);
-        ctx.lineTo(sx + sideDepth, sy - h - bevelH);
-        ctx.lineTo(sx + w + sideDepth, sy - h - bevelH);
-        ctx.lineTo(sx + w, sy - h);
+        ctx.moveTo(sx, topY);
+        ctx.lineTo(sx + sideDepth, topY - bevelH);
+        ctx.lineTo(sx + w + sideDepth, topY - bevelH);
+        ctx.lineTo(sx + w, topY);
         ctx.closePath();
         ctx.fill();
 
-        const sideGrad = ctx.createLinearGradient(sx + w, sy - h, sx + w + sideDepth, sy);
-        if (isGolden) {
-          sideGrad.addColorStop(0, "#b8740a");
-          sideGrad.addColorStop(1, "#704203");
+        // Subtle back-top bevel rim highlight
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(sx + sideDepth, topY - bevelH + 0.5);
+        ctx.lineTo(sx + w + sideDepth, topY - bevelH + 0.5);
+        ctx.stroke();
+
+        // 6) Right 3D Depth Facet (glossy dark contrast)
+        const sideGrad = ctx.createLinearGradient(sx + w, topY, sx + w + sideDepth, sy);
+        if (isGolden || floor >= 50) {
+          sideGrad.addColorStop(0, "#ba780c");
+          sideGrad.addColorStop(0.55, "#875105");
+          sideGrad.addColorStop(1, "#4d2b02");
         } else {
-          sideGrad.addColorStop(0, `hsl(${(hue + 20) % 360}, 82%, 34%)`);
-          sideGrad.addColorStop(1, `hsl(${(hue + 26) % 360}, 78%, 22%)`);
+          sideGrad.addColorStop(0, `hsl(${(hue + 18) % 360}, 84%, 36%)`);
+          sideGrad.addColorStop(0.6, `hsl(${(hue + 24) % 360}, 80%, 24%)`);
+          sideGrad.addColorStop(1, `hsl(${(hue + 30) % 360}, 78%, 16%)`);
         }
         ctx.fillStyle = sideGrad;
         ctx.beginPath();
-        ctx.moveTo(sx + w, sy - h);
-        ctx.lineTo(sx + w + sideDepth, sy - h - bevelH);
+        ctx.moveTo(sx + w, topY);
+        ctx.lineTo(sx + w + sideDepth, topY - bevelH);
         ctx.lineTo(sx + w + sideDepth, sy - bevelH);
         ctx.lineTo(sx + w, sy);
         ctx.closePath();
         ctx.fill();
 
+        // 7) Fresnel Bevel Rim Lights (bright top & left edges, dark right/bottom edge)
         ctx.strokeStyle = isGolden
-          ? "rgba(255, 252, 224, 0.92)"
-          : `hsla(${hue}, 100%, 90%, ${0.68 + glow * 0.32})`;
+          ? "rgba(255, 253, 228, 0.96)"
+          : `hsla(${hue}, 100%, 94%, ${0.76 + glow * 0.24})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(sx, sy - h + 0.6);
-        ctx.lineTo(sx + w, sy - h + 0.6);
+        ctx.moveTo(sx + 0.6, sy - 0.5);
+        ctx.lineTo(sx + 0.6, topY + 0.6);
+        ctx.lineTo(sx + w - 0.5, topY + 0.6);
         ctx.stroke();
 
+        // Corner vertical specular ridge between front & right face
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.26)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx + w, topY + 1);
+        ctx.lineTo(sx + w, sy - 1);
+        ctx.stroke();
+
+        // 8) Fever outer energy pulse
         if (isFever) {
           const pulse = 0.55 + 0.45 * Math.sin(now * 0.015);
           ctx.strokeStyle = `rgba(255, 228, 128, ${pulse})`;
           ctx.lineWidth = 2;
-          ctx.strokeRect(sx - 1, sy - h - 1, w + 2, h + 2);
+          ctx.strokeRect(sx - 1, topY - 1, w + 2, h + 2);
         }
 
-        if (isGolden && w >= 42) {
-          ctx.fillStyle = "rgba(255, 252, 225, 0.9)";
-          ctx.font = "900 13px -apple-system, sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("✦", sx + w / 2, sy - h / 2 + 1);
-          ctx.textBaseline = "alphabetic";
+        // 9) Golden Rotating Diamond Core
+        if (isGolden && w >= 26) {
+          drawGoldenDiamondCore(sx + w * 0.5, topY + h * 0.5, Math.min(8.5, h * 0.29), now);
         }
 
+        // 10) PERFECT White Rim Flash
         if (glow > 0.05) {
-          ctx.fillStyle = `rgba(255, 255, 255, ${glow * 0.46})`;
-          ctx.fillRect(sx, sy - h, w, h);
+          ctx.fillStyle = `rgba(255, 255, 255, ${glow * 0.42})`;
+          ctx.fillRect(sx, topY, w, h);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, glow * 0.95)})`;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(sx + 0.5, topY + 0.5, w - 1, h - 1);
         }
       }
 
@@ -2820,6 +3106,7 @@
           p.vy += (p.gravity || 520) * dt;
           p.x += p.vx * dt;
           p.y -= p.vy * dt;
+          if (p.diamond) p.rot += (p.vrot || 4) * dt;
           if (p.life >= p.maxLife) particles.splice(i, 1);
         }
 
@@ -3036,19 +3323,28 @@
           }
         }
 
-        // Foundation Pedestal
+        // Foundation Pedestal (Architectural Neon Monument Plinth)
         const base = stack[0];
         if (base) {
           const baseSy = worldToScreenY(base.y);
           if (baseSy < height + 220) {
             const sx = width / 2 + base.x;
-            const pedGrad = ctx.createLinearGradient(sx, baseSy, sx, height + 140);
-            pedGrad.addColorStop(0, `hsla(${base.hue}, 62%, 22%, 0.94)`);
-            pedGrad.addColorStop(1, "rgba(6, 10, 25, 0.15)");
+            const pedH = height - baseSy + 180;
+            const pedGrad = ctx.createLinearGradient(sx, baseSy, sx + base.w, baseSy + Math.min(260, pedH));
+            pedGrad.addColorStop(0, `hsla(${base.hue}, 58%, 24%, 0.96)`);
+            pedGrad.addColorStop(0.55, `hsla(${(base.hue + 18) % 360}, 52%, 14%, 0.9)`);
+            pedGrad.addColorStop(1, "rgba(6, 10, 25, 0.25)");
             ctx.fillStyle = pedGrad;
-            ctx.fillRect(sx, baseSy, base.w, height - baseSy + 180);
+            ctx.fillRect(sx, baseSy, base.w, pedH);
 
-            ctx.fillStyle = `hsla(${base.hue}, 58%, 13%, 0.85)`;
+            // Glowing vertical architectural light channels
+            ctx.fillStyle = `hsla(${base.hue}, 100%, 72%, 0.22)`;
+            ctx.fillRect(sx + 10, baseSy + 6, 2, Math.min(180, pedH));
+            ctx.fillRect(sx + base.w - 12, baseSy + 6, 2, Math.min(180, pedH));
+            ctx.fillStyle = `hsla(${base.hue}, 100%, 82%, 0.14)`;
+            ctx.fillRect(sx + base.w * 0.5 - 1, baseSy + 10, 2, Math.min(140, pedH));
+
+            ctx.fillStyle = `hsla(${base.hue}, 58%, 12%, 0.9)`;
             ctx.beginPath();
             ctx.moveTo(sx + base.w, baseSy);
             ctx.lineTo(sx + base.w + sideDepth, baseSy - bevelH);
@@ -3059,7 +3355,7 @@
           }
         }
 
-        // Stacked Blocks
+        // Stacked Blocks (each layer carries its floor index for cohesive tower artwork)
         for (let i = 0; i < stack.length; i++) {
           const b = stack[i];
           const sy = worldToScreenY(b.y);
@@ -3067,6 +3363,7 @@
           drawBlock(b.x, sy, b.w, blockH, b.hue, b.glow, {
             isFever: isFever && i === stack.length - 1,
             golden: b.golden,
+            floor: i,
             now
           });
         }
@@ -3087,66 +3384,123 @@
           drawBlock(active.x, sy, active.w, blockH, active.hue, isFever ? 0.32 : (active.speedTag === "FAST" ? 0.24 : 0.12), {
             isFever,
             golden: active.golden,
+            floor: stack.length,
             now
           });
         }
 
-        // Multi-Ring Shockwaves
+        // Multi-Ring Shockwaves (refined dual-layer neon + inner crisp highlight)
         for (let i = 0; i < rings.length; i++) {
           const r = rings[i];
           if (r.delay > 0) continue;
           const sy = worldToScreenY(r.y);
           const ease = 1 - Math.pow(1 - r.progress, 2);
-          const expand = ease * 42;
+          const expand = ease * 44;
           const alpha = Math.max(0, 1 - r.progress);
+          const rx = width / 2 + r.x - expand;
+          const ry = sy - r.h - expand * 0.45;
+          const rw = r.w + expand * 2;
+          const rh = r.h + expand * 0.9;
           ctx.save();
           ctx.strokeStyle = r.gold
-            ? `rgba(255, 222, 112, ${alpha * 0.95})`
-            : `hsla(${r.hue}, 100%, 78%, ${alpha * 0.92})`;
-          ctx.shadowColor = r.gold ? "rgba(255, 217, 102, 0.8)" : `hsla(${r.hue}, 100%, 68%, 0.75)`;
-          ctx.shadowBlur = 12;
-          ctx.lineWidth = 3.2 * alpha + 0.8;
-          ctx.strokeRect(
-            width / 2 + r.x - expand,
-            sy - r.h - expand * 0.45,
-            r.w + expand * 2,
-            r.h + expand * 0.9
-          );
+            ? `rgba(255, 222, 112, ${alpha * 0.92})`
+            : `hsla(${r.hue}, 100%, 76%, ${alpha * 0.88})`;
+          ctx.shadowColor = r.gold ? "rgba(255, 217, 102, 0.72)" : `hsla(${r.hue}, 100%, 68%, 0.65)`;
+          ctx.shadowBlur = 8;
+          ctx.lineWidth = 3.0 * alpha + 0.8;
+          ctx.strokeRect(rx, ry, rw, rh);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.65})`;
+          ctx.lineWidth = Math.max(0.7, 1.2 * alpha);
+          ctx.strokeRect(rx + 1.5, ry + 1.5, Math.max(2, rw - 3), Math.max(2, rh - 3));
           ctx.restore();
         }
 
-        // Sliced Debris
+        // Sliced Debris (3-face glass block detail preserved while tumbling)
         for (let i = 0; i < debris.length; i++) {
           const d = debris[i];
           const sy = worldToScreenY(d.y);
           const cx = width / 2 + d.x + d.w / 2;
           const cy = sy - d.h / 2;
+          const hw = d.w / 2;
+          const hh = d.h / 2;
+          const ds = Math.min(sideDepth, Math.max(3, d.w * 0.25));
+          const db = Math.min(bevelH, 7);
           ctx.save();
           ctx.globalAlpha = Math.max(0, d.alpha);
           ctx.translate(cx, cy);
           ctx.rotate(d.rot);
-          ctx.fillStyle = d.golden ? "#ffd04d" : `hsl(${d.hue}, 90%, 56%)`;
-          ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
-          ctx.fillStyle = d.golden ? "#fff5c2" : `hsl(${d.hue}, 100%, 78%)`;
-          ctx.fillRect(-d.w / 2, -d.h / 2, d.w, 4);
-          ctx.strokeStyle = d.golden ? "rgba(255,250,210,0.85)" : `hsla(${d.hue}, 100%, 86%, 0.75)`;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+
+          // Front glass gradient
+          const dg = ctx.createLinearGradient(-hw, -hh, hw, hh);
+          if (d.golden) {
+            dg.addColorStop(0, "#fff4b2");
+            dg.addColorStop(1, "#c27608");
+          } else {
+            dg.addColorStop(0, `hsl(${d.hue}, 92%, 62%)`);
+            dg.addColorStop(1, `hsl(${(d.hue + 24) % 360}, 84%, 34%)`);
+          }
+          ctx.fillStyle = dg;
+          ctx.fillRect(-hw, -hh, d.w, d.h);
+
+          // Top bevel face
+          ctx.fillStyle = d.golden ? "#fffbe0" : `hsl(${d.hue}, 100%, 84%)`;
+          ctx.beginPath();
+          ctx.moveTo(-hw, -hh);
+          ctx.lineTo(-hw + ds, -hh - db);
+          ctx.lineTo(hw + ds, -hh - db);
+          ctx.lineTo(hw, -hh);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right 3D side facet
+          ctx.fillStyle = d.golden ? "#8c5204" : `hsl(${(d.hue + 22) % 360}, 80%, 24%)`;
+          ctx.beginPath();
+          ctx.moveTo(hw, -hh);
+          ctx.lineTo(hw + ds, -hh - db);
+          ctx.lineTo(hw + ds, hh - db);
+          ctx.lineTo(hw, hh);
+          ctx.closePath();
+          ctx.fill();
+
+          // Specular highlight rim
+          ctx.strokeStyle = d.golden ? "rgba(255,252,224,0.9)" : `hsla(${d.hue}, 100%, 92%, 0.82)`;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-hw, hh);
+          ctx.lineTo(-hw, -hh);
+          ctx.lineTo(hw, -hh);
+          ctx.stroke();
           ctx.restore();
         }
 
-        // Particles
+        // Particles & PERFECT Diamond Shards
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
           const alpha = Math.max(0, 1 - p.life / p.maxLife);
           const sx = width / 2 + p.x;
           const sy = worldToScreenY(p.y);
+          const pr = p.r * (0.35 + alpha * 0.65);
           ctx.fillStyle = p.gold
             ? `rgba(255, 226, 120, ${alpha})`
-            : `hsla(${p.hue}, 100%, 76%, ${alpha})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, p.r * (0.35 + alpha * 0.65), 0, Math.PI * 2);
-          ctx.fill();
+            : `hsla(${p.hue}, 100%, 78%, ${alpha})`;
+          if (p.diamond) {
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(p.rot || 0);
+            ctx.beginPath();
+            ctx.moveTo(0, -pr * 1.45);
+            ctx.lineTo(pr * 0.9, 0);
+            ctx.lineTo(0, pr * 1.45);
+            ctx.lineTo(-pr * 0.9, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(sx, sy, pr, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         // Spring-Pop Floating Texts
