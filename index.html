@@ -2183,6 +2183,7 @@
         pauseBtn.textContent = "⏸";
         pauseOverlayEl.classList.remove("show");
         lastTime = performance.now();
+        ensureLoopRunning();
       }
 
       // ---------- Input Handling (iOS Safari / WebView Optimized) ----------
@@ -2223,37 +2224,37 @@
         }, { passive: false });
       });
 
-      pauseBtn.addEventListener(TAP_EVENT, (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        unlockAudioForCurrentMode();
-        if (gameState === STATE.PLAYING) {
-          pauseGame();
-        } else if (gameState === STATE.PAUSED) {
-          resumeGame();
-        }
-      }, { passive: false });
+      function bindTap(btn, fn) {
+        let lastRun = 0;
+        const handler = (e) => {
+          const now = performance.now();
+          if (now - lastRun < 120) return;
+          lastRun = now;
+          e.stopPropagation();
+          if (e.type !== "click") e.preventDefault();
+          unlockAudioForCurrentMode();
+          fn(e);
+        };
+        btn.addEventListener(TAP_EVENT, handler, { passive: false });
+        btn.addEventListener("click", handler);
+      }
 
-      resumeBtn.addEventListener(TAP_EVENT, (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        unlockAudioForCurrentMode();
+      bindTap(pauseBtn, () => {
+        if (gameState === STATE.PLAYING) pauseGame();
+        else if (gameState === STATE.PAUSED) resumeGame();
+      });
+
+      bindTap(resumeBtn, () => {
         resumeGame();
-      }, { passive: false });
+      });
 
-      pauseRestartBtn.addEventListener(TAP_EVENT, (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        unlockAudioForCurrentMode();
+      bindTap(pauseRestartBtn, () => {
         startPlayerGame();
-      }, { passive: false });
+      });
 
-      restartBtn.addEventListener(TAP_EVENT, (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        unlockAudioForCurrentMode();
+      bindTap(restartBtn, () => {
         startPlayerGame();
-      }, { passive: false });
+      });
 
       canvas.addEventListener(TAP_EVENT, (e) => {
         if (e.target.closest("button") || e.target.closest(".seg-group")) return;
@@ -2287,7 +2288,14 @@
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && gameState === STATE.PLAYING) {
           pauseGame();
+        } else if (!document.hidden) {
+          lastTime = performance.now();
+          ensureLoopRunning();
         }
+      });
+      window.addEventListener("pageshow", () => {
+        lastTime = performance.now();
+        ensureLoopRunning();
       });
 
       document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
@@ -2940,16 +2948,31 @@
         }
       }
 
+      let rafId = null;
+      let lastLoopHeartbeat = 0;
+
+      function ensureLoopRunning() {
+        const now = performance.now();
+        if (rafId !== null && now - lastLoopHeartbeat < 500) return;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTime = now;
+        rafId = requestAnimationFrame(loop);
+      }
+
       function loop(now) {
+        lastLoopHeartbeat = now;
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
         update(dt);
         render(now);
-        requestAnimationFrame(loop);
+        rafId = requestAnimationFrame(loop);
       }
 
       startDemoMode();
-      requestAnimationFrame(loop);
+      ensureLoopRunning();
     })();
   </script>
 </body>
