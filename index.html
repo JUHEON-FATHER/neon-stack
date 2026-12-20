@@ -767,11 +767,11 @@
       </div>
       <div class="hud-right">
         <button id="pause-btn" class="icon-btn hidden" type="button" aria-label="일시정지">⏸</button>
-        <button id="sound-btn" class="icon-btn" type="button" aria-label="효과음 모드 변경">🔊</button>
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
       </div>
     </div>
 
-    <div id="sfx-toast" class="sfx-toast">효과음: 단일 톤 (안 끊김)</div>
+    <div id="sfx-toast" class="sfx-toast">소리 켜짐</div>
 
     <!-- Live Score, Fever Gauge & Speed Hint -->
     <div class="score-area" id="score-area" style="opacity:0">
@@ -1359,9 +1359,9 @@
 
       // ---------- SFX Mode UI Sync ----------
       const SFX_META = {
-        off:    { icon: "🔇", label: "효과음: 끔 (무음)" },
-        single: { icon: "🔊", label: "효과음: 단일 톤 (안 끊김)" },
-        full:   { icon: "🎵", label: "효과음: 풀 효과음" }
+        off:    { icon: "🔇", label: "소리 꺼짐" },
+        single: { icon: "🔊", label: "소리 켜짐" },
+        full:   { icon: "🔊", label: "소리 켜짐" }
       };
 
       let sfxToastTimer = null;
