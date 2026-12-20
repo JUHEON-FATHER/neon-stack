@@ -225,10 +225,10 @@
       transform: translateY(0);
     }
 
-    /* Live Score + Fever Gauge + Speed Hint */
+    /* Live Score + Neon Timer + Fever Gauge + Speed Hint */
     .score-area {
       position: absolute;
-      top: calc(max(16px, env(safe-area-inset-top)) + 52px);
+      top: calc(max(16px, env(safe-area-inset-top)) + 54px);
       left: 0;
       right: 0;
       display: flex;
@@ -237,6 +237,103 @@
       pointer-events: none;
       z-index: 15;
       transition: opacity 0.24s ease;
+    }
+
+    .timer-hud {
+      width: min(244px, 68vw);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 11px;
+      margin-bottom: 8px;
+      border-radius: 999px;
+      background: rgba(9, 16, 36, 0.72);
+      border: 1px solid rgba(62, 243, 255, 0.34);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease, opacity 0.2s ease;
+    }
+
+    .timer-hud.hidden {
+      opacity: 0;
+    }
+
+    .timer-track {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3ef3ff, #6dffb8);
+      transform-origin: left center;
+      transition: background 0.2s ease;
+    }
+
+    .timer-val {
+      min-width: 44px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+      color: #dffbff;
+      transition: color 0.18s ease, transform 0.14s ease;
+    }
+
+    .timer-hud.bonus-flash {
+      border-color: rgba(125, 255, 184, 0.9);
+      box-shadow: 0 0 18px rgba(109, 255, 184, 0.55), 0 0 10px rgba(255, 217, 102, 0.45);
+      transform: scale(1.045);
+    }
+
+    .timer-hud.bonus-flash .timer-fill {
+      background: linear-gradient(90deg, #6dffb8, #ffd966);
+    }
+
+    .timer-hud.bonus-flash .timer-val {
+      color: #ffe88f;
+    }
+
+    .timer-hud.urgent {
+      border-color: rgba(255, 76, 108, 0.82);
+      box-shadow: 0 0 16px rgba(255, 62, 98, 0.48);
+      animation: timerPulse 0.85s ease-in-out infinite;
+    }
+
+    .timer-hud.urgent .timer-fill {
+      background: linear-gradient(90deg, #ff3b6b, #ff8652);
+    }
+
+    .timer-hud.urgent .timer-val {
+      color: #ff7a96;
+    }
+
+    .timer-hud.critical {
+      border-color: rgba(255, 58, 88, 0.98);
+      box-shadow: 0 0 22px rgba(255, 48, 82, 0.68);
+      animation: timerPulseFast 0.42s ease-in-out infinite;
+    }
+
+    .timer-hud.critical .timer-val {
+      color: #ff4d6d;
+      transform: scale(1.12);
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    @keyframes timerPulseFast {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
     }
 
     .score-num {
@@ -365,7 +462,7 @@
     /* Milestone Banner */
     .milestone-banner {
       position: absolute;
-      top: calc(max(16px, env(safe-area-inset-top)) + 168px);
+      top: calc(max(16px, env(safe-area-inset-top)) + 204px);
       left: 50%;
       transform: translate(-50%, -14px) scale(0.92);
       padding: 8px 18px;
@@ -639,6 +736,13 @@
       box-shadow: 0 0 18px rgba(255, 217, 102, 0.28);
     }
 
+    .over-badge.time-over {
+      background: rgba(255, 58, 92, 0.24);
+      color: #ff8aa0;
+      border-color: rgba(255, 72, 104, 0.68);
+      box-shadow: 0 0 16px rgba(255, 58, 92, 0.3);
+    }
+
     .over-title {
       margin: 0;
       font-size: 21px;
@@ -773,8 +877,12 @@
 
     <div id="sfx-toast" class="sfx-toast">소리 켜짐</div>
 
-    <!-- Live Score, Fever Gauge & Speed Hint -->
+    <!-- Live Score, Neon Timer, Fever Gauge & Speed Hint -->
     <div class="score-area" id="score-area" style="opacity:0">
+      <div id="timer-hud" class="timer-hud hidden" aria-label="남은 시간">
+        <div class="timer-track"><div id="timer-fill" class="timer-fill"></div></div>
+        <div id="timer-val" class="timer-val">50.0s</div>
+      </div>
       <div id="score-num" class="score-num">0</div>
       <div class="fever-wrap">
         <div id="fever-bar" class="fever-bar" aria-label="피버 게이지">
@@ -903,6 +1011,9 @@
       const diffHudPillEl = document.getElementById("diff-hud-pill");
       const biomePillEl = document.getElementById("biome-pill");
       const scoreAreaEl = document.getElementById("score-area");
+      const timerHudEl = document.getElementById("timer-hud");
+      const timerFillEl = document.getElementById("timer-fill");
+      const timerValEl = document.getElementById("timer-val");
       const scoreNumEl = document.getElementById("score-num");
       const feverBarEl = document.getElementById("fever-bar");
       const feverSegs = Array.from(feverBarEl.querySelectorAll(".fever-seg"));
@@ -944,6 +1055,7 @@
           tolMax: 12.5,
           tolRatio: 0.072,
           midShiftChance: 0,
+          startTime: 60,
           bestKey: "neon_stack_best_easy_v1",
           floorKey: "neon_stack_best_floor_easy_v1"
         },
@@ -961,6 +1073,7 @@
           tolMax: 10.5,
           tolRatio: 0.058,
           midShiftChance: 0,
+          startTime: 50,
           bestKey: "neon_stack_best_normal_v1",
           floorKey: "neon_stack_best_floor_normal_v1"
         },
@@ -978,6 +1091,7 @@
           tolMax: 9.0,
           tolRatio: 0.048,
           midShiftChance: 0.38,
+          startTime: 45,
           bestKey: "neon_stack_best_hard_v1",
           floorKey: "neon_stack_best_floor_hard_v1"
         }
@@ -1560,8 +1674,15 @@
       let runStartBestFloor = 0;
       let bestLineBroken = false;
       let lastMilestoneShown = 0;
+      let lastTimeMilestone = 0;
       let milestoneTimer = null;
       let lastSpeedMul = 1;
+
+      // v5 Time-Limit & Time Bonus State
+      const MAX_TIME_CAP = 90;
+      let timeLeft = 50;
+      let timeBaseMax = 50;
+      let timerBonusFlashTimer = null;
 
       let demoTargetOffset = 0;
       let demoDropCooldown = 0;
@@ -1649,6 +1770,57 @@
         }, 2100);
       }
 
+      function updateTimerUI() {
+        const clamped = Math.max(0, timeLeft);
+        timerValEl.textContent = `${clamped.toFixed(1)}s`;
+        const ratio = Math.max(0, Math.min(1, clamped / Math.max(1, timeBaseMax)));
+        timerFillEl.style.transform = `scaleX(${ratio})`;
+
+        const isPlaying = gameState === STATE.PLAYING;
+        const isUrgent = isPlaying && clamped <= 10.0;
+        const isCritical = isPlaying && clamped <= 5.0;
+        timerHudEl.classList.toggle("urgent", isUrgent);
+        timerHudEl.classList.toggle("critical", isCritical);
+      }
+
+      function addTimeBonus(seconds, floatLabel, placed) {
+        if (seconds <= 0 || gameState !== STATE.PLAYING) return 0;
+        const prev = timeLeft;
+        timeLeft = Math.min(MAX_TIME_CAP, timeLeft + seconds);
+        const gained = Math.round((timeLeft - prev) * 10) / 10;
+        if (timeLeft > timeBaseMax) {
+          timeBaseMax = Math.min(MAX_TIME_CAP, Math.max(timeBaseMax, timeLeft));
+        }
+        updateTimerUI();
+
+        timerHudEl.classList.remove("bonus-flash");
+        void timerHudEl.offsetWidth;
+        timerHudEl.classList.add("bonus-flash");
+        if (timerBonusFlashTimer) clearTimeout(timerBonusFlashTimer);
+        timerBonusFlashTimer = setTimeout(() => {
+          timerHudEl.classList.remove("bonus-flash");
+        }, 480);
+
+        if (placed && floatLabel) {
+          addFloatText(
+            floatLabel,
+            placed.x + placed.w / 2,
+            placed.y + blockH + 38,
+            "#7dffb8",
+            1.14
+          );
+        }
+        return gained;
+      }
+
+      function getMilestoneTimeBonus(floor) {
+        if (floor === 15) return 10;
+        if (floor === 30) return 12;
+        if (floor === 50 || floor === 75 || floor === 100) return 15;
+        if (floor > 100 && floor % 25 === 0) return 12;
+        return 0;
+      }
+
       function resetTower(forDemo = false) {
         baseHue = forDemo ? 192 : (186 + Math.floor(Math.random() * 34));
         stack = [];
@@ -1663,8 +1835,14 @@
         isNewBest = false;
         bestLineBroken = false;
         lastMilestoneShown = 0;
+        lastTimeMilestone = 0;
         lastSpeedMul = 1;
         runStartBestFloor = getCurrentBestFloor();
+
+        timeBaseMax = getDiff().startTime;
+        timeLeft = timeBaseMax;
+        timerHudEl.classList.remove("urgent", "critical", "bonus-flash");
+        updateTimerUI();
 
         shakeTime = 0;
         shakeMag = 0;
@@ -1701,6 +1879,7 @@
         pauseOverlayEl.classList.remove("show");
         gameoverOverlayEl.classList.remove("show");
         scoreAreaEl.style.opacity = "0";
+        timerHudEl.classList.add("hidden");
         pauseBtn.classList.add("hidden");
         diffHudPillEl.classList.remove("show");
         biomePillEl.classList.remove("show");
@@ -1715,6 +1894,7 @@
         pauseOverlayEl.classList.remove("show");
         gameoverOverlayEl.classList.remove("show");
         scoreAreaEl.style.opacity = "1";
+        timerHudEl.classList.remove("hidden");
         pauseBtn.classList.remove("hidden");
         pauseBtn.textContent = "⏸";
         diffHudPillEl.classList.add("show");
@@ -1864,6 +2044,15 @@
           biomePillEl.textContent = bName;
         }
 
+        // Milestone time bonus (checked independently so BEST LINE overlap never skips bonus)
+        let milestoneBonusSec = 0;
+        const rawBonus = getMilestoneTimeBonus(currentFloor);
+        if (rawBonus > 0 && lastTimeMilestone < currentFloor) {
+          lastTimeMilestone = currentFloor;
+          milestoneBonusSec = rawBonus;
+          addTimeBonus(rawBonus, `+${rawBonus}s TIME BONUS!`, placed);
+        }
+
         // BEST LINE Breakthrough!
         if (!bestLineBroken && runStartBestFloor > 0 && currentFloor > runStartBestFloor) {
           bestLineBroken = true;
@@ -1874,16 +2063,18 @@
           triggerShake(7.5, 0.28);
           spawnMultiRings(placed.x, placed.y, placed.w, blockH, 45, 3, true);
           spawnParticles(placed.x + placed.w / 2, placed.y, 45, 42, { spreadX: 2.2, gold: true, speedMul: 1.35, fullCircle: true });
-          showMilestoneBanner(`★ ${getDiff().label} 최고 기록 돌파! ★`);
-          addFloatText("NEW RECORD!", placed.x + placed.w / 2, placed.y + blockH + 34, "#ffd966", 1.25);
+          const bonusSuffix = milestoneBonusSec > 0 ? ` (+${milestoneBonusSec}s)` : "";
+          showMilestoneBanner(`★ ${getDiff().label} 최고 기록 돌파! ★${bonusSuffix}`);
+          addFloatText("NEW RECORD!", placed.x + placed.w / 2, placed.y + blockH + 58, "#ffd966", 1.25);
           return "fanfare";
         }
 
         const milestoneMap = {
           10: "10F 돌파 · 선셋 진입",
+          15: "15F 돌파 · 타임 부스트 (+10s)",
           20: "20F 돌파 · 딥스페이스",
-          30: "30F 돌파 · 오로라 진입",
-          50: "50F 돌파 · 골드 렐름"
+          30: "30F 돌파 · 오로라 진입 (+12s)",
+          50: "50F 돌파 · 골드 렐름 (+15s)"
         };
         if (milestoneMap[currentFloor] && lastMilestoneShown < currentFloor) {
           lastMilestoneShown = currentFloor;
@@ -1892,11 +2083,13 @@
           return "fanfare";
         } else if (currentFloor > 50 && currentFloor % 25 === 0 && lastMilestoneShown < currentFloor) {
           lastMilestoneShown = currentFloor;
-          showMilestoneBanner(`${currentFloor}F 돌파 · 전설의 탑`);
+          const sec = milestoneBonusSec || getMilestoneTimeBonus(currentFloor);
+          const suffix = sec > 0 ? ` (+${sec}s)` : "";
+          showMilestoneBanner(`${currentFloor}F 돌파 · 전설의 탑${suffix}`);
           spawnParticles(placed.x + placed.w / 2, placed.y, 45, 30, { spreadX: 2, gold: true, speedMul: 1.2 });
           return "fanfare";
         }
-        return null;
+        return milestoneBonusSec > 0 ? "fanfare" : null;
       }
 
       function dropBlock(isDemo = false) {
@@ -2001,9 +2194,13 @@
             if (isGolden) {
               msg = expanded ? `GOLDEN PERFECT! +${bonus} · 폭 회복` : `GOLDEN PERFECT! +${bonus}`;
               soundToPlay = "golden";
+              addTimeBonus(3, "+3s GOLDEN BONUS!", placed);
             } else if (combo >= 5) {
               msg = expanded ? `FEVER ×${combo}! +${bonus} · 폭 회복` : `FEVER ×${combo}! +${bonus}`;
               soundToPlay = "fever";
+              if (combo === 5) {
+                addTimeBonus(2, "+2s FEVER BONUS!", placed);
+              }
             } else if (combo >= 2) {
               msg = `PERFECT ×${combo}! +${bonus}`;
               soundToPlay = "combo";
@@ -2120,16 +2317,20 @@
         spawnNextBlock(false);
       }
 
-      function endGame() {
+      function endGame(reason = "miss") {
+        const isTimeout = reason === "timeout";
         gameState = STATE.OVER;
         gameOverTimestamp = performance.now();
+        if (isTimeout) active = null;
         combo = 0;
         updateFeverUI();
         updateSpeedBadge(null);
+        timerHudEl.classList.add("hidden");
+        timerHudEl.classList.remove("urgent", "critical", "bonus-flash");
         pauseBtn.classList.add("hidden");
         triggerShake(11, 0.34);
-        flashColor = "#ff4f9a";
-        flashAlpha = 0.25;
+        flashColor = isTimeout ? "#ff3b5c" : "#ff4f9a";
+        flashAlpha = 0.28;
         playSound("gameover", 0);
 
         const currentFloor = stack.length - 1;
@@ -2144,7 +2345,24 @@
         finalComboEl.textContent = maxCombo;
         applyDifficultyUI();
 
-        if (isNewBest && score > 0) {
+        overBadgeEl.classList.remove("new-best", "time-over");
+
+        if (isTimeout) {
+          overBadgeEl.textContent = "TIME OVER";
+          overBadgeEl.classList.add("time-over");
+          overTitleEl.textContent = "시간 초과!";
+          if (isNewBest && score > 0) {
+            overSubEl.textContent = `${diffLabel} 신기록 달성! · ${currentFloor}층 도달`;
+            overSubEl.classList.add("gold");
+          } else {
+            const floorGap = diffBestFloor - currentFloor;
+            const scoreGap = diffBestScore - score;
+            if (floorGap > 0) overSubEl.textContent = `${currentFloor}층 도달 · 최고 기록까지 ${floorGap}층!`;
+            else if (scoreGap > 0) overSubEl.textContent = `${currentFloor}층 도달 · 최고 점수까지 ${scoreGap}점!`;
+            else overSubEl.textContent = `${currentFloor}층 완성!`;
+            overSubEl.classList.remove("gold");
+          }
+        } else if (isNewBest && score > 0) {
           overBadgeEl.textContent = `${diffLabel} 신기록 달성!`;
           overBadgeEl.classList.add("new-best");
           overTitleEl.textContent = "최고 기록을 경신했어요!";
@@ -2152,7 +2370,6 @@
           overSubEl.classList.add("gold");
         } else {
           overBadgeEl.textContent = `${diffLabel} · 게임 종료`;
-          overBadgeEl.classList.remove("new-best");
           overTitleEl.textContent = score >= 35
             ? "놀라운 집중력이에요!"
             : score >= 15
@@ -2451,6 +2668,16 @@
 
       function update(rawDt) {
         if (gameState === STATE.PAUSED) return;
+
+        // v5 Countdown timer (runs ONLY during active gameplay; pauses cleanly on pause/background)
+        if (gameState === STATE.PLAYING) {
+          timeLeft = Math.max(0, timeLeft - rawDt);
+          updateTimerUI();
+          if (timeLeft <= 0) {
+            endGame("timeout");
+            return;
+          }
+        }
 
         if (slowMoTimer > 0) {
           slowMoTimer = Math.max(0, slowMoTimer - rawDt);
@@ -2946,6 +3173,21 @@
           vig.addColorStop(0, "rgba(0,0,0,0)");
           vig.addColorStop(1, `rgba(255, 110, 215, ${edgeAlpha})`);
           ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        // Low-time heartbeat red edge vignette (<= 10.0s, lightweight single gradient)
+        if (gameState === STATE.PLAYING && timeLeft <= 10.0) {
+          const isCrit = timeLeft <= 5.0;
+          const pulse = 0.5 + 0.5 * Math.sin(t * (isCrit ? 11.5 : 5.5));
+          const redAlpha = (isCrit ? 0.11 : 0.06) + pulse * (isCrit ? 0.13 : 0.08);
+          const rvig = ctx.createRadialGradient(
+            width / 2, height / 2, Math.min(width, height) * 0.3,
+            width / 2, height / 2, Math.max(width, height) * 0.74
+          );
+          rvig.addColorStop(0, "rgba(0,0,0,0)");
+          rvig.addColorStop(1, `rgba(255, 36, 68, ${redAlpha})`);
+          ctx.fillStyle = rvig;
           ctx.fillRect(0, 0, width, height);
         }
 
