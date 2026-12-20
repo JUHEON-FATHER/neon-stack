@@ -1397,9 +1397,39 @@
         if (notify) {
           showSfxToast(SFX_META[mode].label);
         }
+        if (mode === "off") pauseBgm();
+        else if (gameState === STATE.PLAYING) startBgm();
       }
 
       applySfxUI();
+
+      // ---------- Original Royalty-Free Looping Neon Synthwave BGM ----------
+      const bgmEl = document.createElement("audio");
+      bgmEl.src = "sounds/bgm.m4a";
+      bgmEl.loop = true;
+      bgmEl.preload = "auto";
+      bgmEl.volume = 0.26;
+      bgmEl.setAttribute("playsinline", "");
+      bgmEl.setAttribute("webkit-playsinline", "");
+      try { audioBin.appendChild(bgmEl); } catch (_) {}
+
+      function startBgm() {
+        if (sfxMode === "off" || document.hidden || gameState === STATE.PAUSED) return;
+        try {
+          bgmEl.muted = false;
+          bgmEl.volume = 0.26;
+          if (bgmEl.paused) {
+            const p = bgmEl.play();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      function pauseBgm() {
+        try {
+          if (!bgmEl.paused) bgmEl.pause();
+        } catch (_) {}
+      }
 
       // ---------- Biome Themes ----------
       const BIOMES = [
@@ -1689,6 +1719,7 @@
         pauseBtn.textContent = "⏸";
         diffHudPillEl.classList.add("show");
         biomePillEl.classList.add("show");
+        startBgm();
         applyDifficultyUI();
         spawnNextBlock(false);
       }
@@ -2151,6 +2182,7 @@
         gameState = STATE.PAUSED;
         pauseBtn.textContent = "▶";
         pauseOverlayEl.classList.add("show");
+        pauseBgm();
       }
 
       function resumeGame() {
@@ -2160,6 +2192,7 @@
         pauseOverlayEl.classList.remove("show");
         lastTime = performance.now();
         ensureLoopRunning();
+        startBgm();
       }
 
       // ---------- Input Handling (iOS Safari / WebView Optimized) ----------
@@ -2261,11 +2294,13 @@
       });
 
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && gameState === STATE.PLAYING) {
-          pauseGame();
-        } else if (!document.hidden) {
+        if (document.hidden) {
+          if (gameState === STATE.PLAYING) pauseGame();
+          else pauseBgm();
+        } else {
           lastTime = performance.now();
           ensureLoopRunning();
+          if (gameState === STATE.PLAYING) startBgm();
         }
       });
       window.addEventListener("pageshow", () => {
