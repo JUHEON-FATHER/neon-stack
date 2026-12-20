@@ -690,13 +690,29 @@
       -webkit-backdrop-filter: blur(10px);
       z-index: 35;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.24s ease;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+
+    .modal-overlay:not(.show),
+    .modal-overlay:not(.show) * {
+      pointer-events: none !important;
+    }
+
+    #pause-overlay {
+      z-index: 40;
     }
 
     .modal-overlay.show {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
+    }
+
+    .hidden,
+    .hidden * {
+      pointer-events: none !important;
     }
 
     .card {
