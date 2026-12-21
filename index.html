@@ -913,6 +913,115 @@
       transform: scale(0.97);
       background: rgba(255, 255, 255, 0.13);
     }
+
+    /* Official TEAM N.B Branding & Copyright (strictly non-interactive) */
+    .brand-title-bar,
+    .brand-title-bar *,
+    .play-watermark,
+    .play-watermark *,
+    .modal-brand-footer,
+    .modal-brand-footer * {
+      pointer-events: none !important;
+    }
+
+    .brand-title-bar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 2px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(8, 14, 32, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .brand-logo-title {
+      height: 46px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px rgba(62, 243, 255, 0.28));
+    }
+
+    .brand-title-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.22;
+      text-align: left;
+    }
+
+    .brand-wordmark {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #f2f8ff;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(205, 224, 255, 0.72);
+    }
+
+    .play-watermark {
+      position: absolute;
+      right: 14px;
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .play-watermark.show {
+      opacity: 0.35;
+    }
+
+    .play-watermark img {
+      height: 18px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .play-watermark span {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #e6f4ff;
+    }
+
+    .modal-brand-footer {
+      margin-top: 13px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      opacity: 0.84;
+    }
+
+    .modal-brand-footer img {
+      height: 20px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .modal-brand-footer span {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: rgba(215, 230, 255, 0.76);
+    }
   </style>
 </head>
 <body>
@@ -964,6 +1073,12 @@
     <!-- Milestone / Theme Banner -->
     <div id="milestone-banner" class="milestone-banner">10F 돌파 · 선셋</div>
 
+    <!-- In-Game Subtle Corner Watermark -->
+    <div id="play-watermark" class="play-watermark" aria-hidden="true">
+      <img src="team-nb-logo.png" alt="TEAM N.B" />
+      <span>© TEAM N.B</span>
+    </div>
+
     <!-- Start Title Overlay (Live Demo runs behind) -->
     <div id="start-overlay" class="start-overlay">
       <div class="title-block">
@@ -983,6 +1098,14 @@
         </div>
 
         <div class="tap-hint">화면을 탭하여 시작</div>
+
+        <div class="brand-title-bar" aria-label="TEAM N.B 저작권 표기">
+          <img src="team-nb-logo.png" alt="TEAM N.B" class="brand-logo-title" />
+          <div class="brand-title-meta">
+            <span class="brand-wordmark">TEAM N.B</span>
+            <span class="brand-sub">Team Not Bad · © 2026 TEAM N.B</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -994,6 +1117,10 @@
         <div class="btn-stack">
           <button id="resume-btn" class="primary-btn" type="button">계속하기</button>
           <button id="pause-restart-btn" class="secondary-btn" type="button">첫 화면으로</button>
+        </div>
+        <div class="modal-brand-footer" aria-hidden="true">
+          <img src="team-nb-logo.png" alt="TEAM N.B" />
+          <span>© 2026 TEAM N.B</span>
         </div>
       </div>
     </div>
@@ -1027,6 +1154,10 @@
           </div>
         </div>
         <button id="restart-btn" class="primary-btn" type="button">다시하기</button>
+        <div class="modal-brand-footer" aria-hidden="true">
+          <img src="team-nb-logo.png" alt="TEAM N.B" />
+          <span>© 2026 TEAM N.B</span>
+        </div>
       </div>
     </div>
   </div>
@@ -1085,6 +1216,7 @@
       const speedBadgeEl = document.getElementById("speed-badge");
       const ruleBadgeEl = document.getElementById("rule-badge");
       const milestoneBannerEl = document.getElementById("milestone-banner");
+      const playWatermarkEl = document.getElementById("play-watermark");
       const sfxToastEl = document.getElementById("sfx-toast");
       const startOverlayEl = document.getElementById("start-overlay");
       const titleDiffDescEl = document.getElementById("title-diff-desc");
@@ -1981,6 +2113,7 @@
         pauseBtn.textContent = "⏸";
         diffHudPillEl.classList.remove("show");
         biomePillEl.classList.remove("show");
+        playWatermarkEl.classList.remove("show");
         updateRuleBadge(0);
         applyDifficultyUI();
         spawnNextBlock(true);
@@ -1999,6 +2132,7 @@
         pauseBtn.textContent = "⏸";
         diffHudPillEl.classList.add("show");
         biomePillEl.classList.add("show");
+        playWatermarkEl.classList.add("show");
         startBgm();
         applyDifficultyUI();
         spawnNextBlock(false);
@@ -2440,6 +2574,7 @@
         updateFeverUI();
         updateSpeedBadge(null);
         updateRuleBadge(0);
+        playWatermarkEl.classList.remove("show");
         timerHudEl.classList.add("hidden");
         timerHudEl.classList.remove("urgent", "critical", "bonus-flash");
         pauseBtn.classList.add("hidden");
