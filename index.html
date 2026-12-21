@@ -1153,7 +1153,10 @@
             <button class="diff-btn expert" type="button" data-diff="expert">초고수</button>
           </div>
         </div>
-        <button id="restart-btn" class="primary-btn" type="button">다시하기</button>
+        <div class="btn-stack">
+          <button id="restart-btn" class="primary-btn" type="button">다시하기</button>
+          <button id="gameover-home-btn" class="secondary-btn" type="button">메인화면으로</button>
+        </div>
         <div class="modal-brand-footer" aria-hidden="true">
           <img src="team-nb-logo.png" alt="TEAM N.B" />
           <span>© 2026 TEAM N.B</span>
@@ -1229,6 +1232,7 @@
       const finalBestEl = document.getElementById("final-best");
       const finalComboEl = document.getElementById("final-combo");
       const restartBtn = document.getElementById("restart-btn");
+      const gameoverHomeBtn = document.getElementById("gameover-home-btn");
       const pauseBtn = document.getElementById("pause-btn");
       const resumeBtn = document.getElementById("resume-btn");
       const pauseRestartBtn = document.getElementById("pause-restart-btn");
@@ -2729,6 +2733,10 @@
 
       bindTap(restartBtn, () => {
         startPlayerGame();
+      });
+
+      bindTap(gameoverHomeBtn, () => {
+        startDemoMode();
       });
 
       canvas.addEventListener(TAP_EVENT, (e) => {
