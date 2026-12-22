@@ -928,9 +928,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 9px;
+      max-width: 100%;
       margin-top: 2px;
-      padding: 6px 14px;
+      padding: 6px 12px;
       border-radius: 999px;
       background: rgba(8, 14, 32, 0.56);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -939,8 +940,9 @@
     }
 
     .brand-logo-title {
-      height: 46px;
+      height: 44px;
       width: auto;
+      flex-shrink: 0;
       display: block;
       object-fit: contain;
       filter: drop-shadow(0 0 10px rgba(62, 243, 255, 0.28));
@@ -964,8 +966,43 @@
     .brand-sub {
       font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       color: rgba(205, 224, 255, 0.72);
+      white-space: nowrap;
+    }
+
+    .age-badge,
+    .age-badge * {
+      pointer-events: none !important;
+    }
+
+    .age-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      margin-left: 2px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .age-badge-code {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: rgba(210, 245, 232, 0.92);
+    }
+
+    .age-badge-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: rgba(215, 228, 250, 0.72);
     }
 
     .play-watermark {
@@ -1099,12 +1136,13 @@
 
         <div class="tap-hint">화면을 탭하여 시작</div>
 
-        <div class="brand-title-bar" aria-label="TEAM N.B 저작권 표기">
+        <div class="brand-title-bar" aria-label="TEAM N.B 저작권 표기 및 전체 이용 안내">
           <img src="team-nb-logo.png" alt="TEAM N.B" class="brand-logo-title" />
           <div class="brand-title-meta">
             <span class="brand-wordmark">TEAM N.B</span>
             <span class="brand-sub">Team Not Bad · © 2026 TEAM N.B</span>
           </div>
+          <span id="age-badge" class="age-badge" aria-label="전체 이용"><span class="age-badge-code">ALL</span><span class="age-badge-label">전체 이용</span></span>
         </div>
       </div>
     </div>
