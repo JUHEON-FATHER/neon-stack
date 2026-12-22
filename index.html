@@ -914,6 +914,38 @@
       background: rgba(255, 255, 255, 0.13);
     }
 
+    .btn-sub-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .share-btn {
+      width: 100%;
+      min-height: 46px;
+      height: 46px;
+      border: 1px solid rgba(62, 243, 255, 0.48);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(62, 243, 255, 0.18), rgba(164, 92, 255, 0.22));
+      color: #dffbff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(62, 243, 255, 0.16);
+      transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .share-btn:active {
+      transform: scale(0.97);
+      background: linear-gradient(135deg, rgba(62, 243, 255, 0.28), rgba(164, 92, 255, 0.32));
+    }
+
+    .share-btn:disabled {
+      opacity: 0.65;
+    }
+
     /* Official TEAM N.B Branding & Copyright (strictly non-interactive) */
     .brand-title-bar,
     .brand-title-bar *,
@@ -1193,7 +1225,10 @@
         </div>
         <div class="btn-stack">
           <button id="restart-btn" class="primary-btn" type="button">다시하기</button>
-          <button id="gameover-home-btn" class="secondary-btn" type="button">메인화면으로</button>
+          <div class="btn-sub-row">
+            <button id="share-btn" class="share-btn" type="button">기록 공유</button>
+            <button id="gameover-home-btn" class="secondary-btn" type="button">메인화면으로</button>
+          </div>
         </div>
         <div class="modal-brand-footer" aria-hidden="true">
           <img src="team-nb-logo.png" alt="TEAM N.B" />
@@ -1270,6 +1305,7 @@
       const finalBestEl = document.getElementById("final-best");
       const finalComboEl = document.getElementById("final-combo");
       const restartBtn = document.getElementById("restart-btn");
+      const shareBtn = document.getElementById("share-btn");
       const gameoverHomeBtn = document.getElementById("gameover-home-btn");
       const pauseBtn = document.getElementById("pause-btn");
       const resumeBtn = document.getElementById("resume-btn");
@@ -2771,6 +2807,370 @@
 
       bindTap(restartBtn, () => {
         startPlayerGame();
+      });
+
+      // ---------- v10 Offscreen Record Share Card (1080x1350 PNG + Web Share API) ----------
+      const GAME_SHARE_URL = "https://juheon-father.github.io/neon-stack/";
+      let shareBusy = false;
+
+      function loadLocalLogoImage() {
+        return new Promise((resolve) => {
+          const domLogo = document.querySelector('img[src="team-nb-logo.png"]');
+          if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
+            resolve(domLogo);
+            return;
+          }
+          const img = new Image();
+          let settled = false;
+          const finish = (val) => {
+            if (settled) return;
+            settled = true;
+            resolve(val);
+          };
+          img.onload = () => finish(img);
+          img.onerror = () => finish(null);
+          setTimeout(() => finish(null), 1200);
+          img.src = "team-nb-logo.png";
+        });
+      }
+
+      function drawRoundRectPath(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      function drawCardMiniBlock(c, x, y, w, h, hue) {
+        const d = 14, b = 12;
+        const g = c.createLinearGradient(x, y, x + w, y + h);
+        g.addColorStop(0, `hsl(${hue}, 92%, 62%)`);
+        g.addColorStop(1, `hsl(${(hue + 24) % 360}, 84%, 36%)`);
+        c.fillStyle = g;
+        c.fillRect(x, y, w, h);
+
+        c.fillStyle = `hsl(${hue}, 100%, 84%)`;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + d, y - b);
+        c.lineTo(x + w + d, y - b);
+        c.lineTo(x + w, y);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = `hsl(${(hue + 22) % 360}, 80%, 24%)`;
+        c.beginPath();
+        c.moveTo(x + w, y);
+        c.lineTo(x + w + d, y - b);
+        c.lineTo(x + w + d, y + h - b);
+        c.lineTo(x + w, y + h);
+        c.closePath();
+        c.fill();
+
+        c.strokeStyle = `hsla(${hue}, 100%, 92%, 0.8)`;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x, y + 1);
+        c.lineTo(x + w, y + 1);
+        c.stroke();
+      }
+
+      async function renderRecordCardCanvas() {
+        const W = 1080;
+        const H = 1350;
+        const cardCanvas = document.createElement("canvas");
+        cardCanvas.width = W;
+        cardCanvas.height = H;
+        const c = cardCanvas.getContext("2d");
+
+        const currentFloor = Math.max(0, stack.length - 1);
+        const diff = getDiff();
+        const diffBestScore = getCurrentBestScore();
+        const diffBestFloor = getCurrentBestFloor();
+        const diffColors = {
+          easy:   { fg: "#7dffcc", bg: "rgba(93, 255, 190, 0.18)", bd: "rgba(93, 255, 190, 0.65)" },
+          normal: { fg: "#7ef6ff", bg: "rgba(62, 243, 255, 0.18)", bd: "rgba(62, 243, 255, 0.65)" },
+          hard:   { fg: "#ff9ec2", bg: "rgba(255, 107, 157, 0.2)", bd: "rgba(255, 107, 157, 0.68)" },
+          expert: { fg: "#e0a8ff", bg: "rgba(200, 109, 255, 0.22)", bd: "rgba(200, 109, 255, 0.72)" }
+        };
+        const dc = diffColors[diff.key] || diffColors.normal;
+
+        // 1) Dark neon background gradient
+        const bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#050918");
+        bg.addColorStop(0.5, "#0d1636");
+        bg.addColorStop(1, "#180f30");
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+
+        // Ambient radial glows
+        const rg1 = c.createRadialGradient(W * 0.5, H * 0.36, 40, W * 0.5, H * 0.36, 560);
+        rg1.addColorStop(0, "rgba(62, 243, 255, 0.22)");
+        rg1.addColorStop(1, "rgba(0, 0, 0, 0)");
+        c.fillStyle = rg1;
+        c.fillRect(0, 0, W, H);
+
+        const rg2 = c.createRadialGradient(W * 0.5, H * 0.82, 40, W * 0.5, H * 0.82, 480);
+        rg2.addColorStop(0, "rgba(255, 86, 216, 0.16)");
+        rg2.addColorStop(1, "rgba(0, 0, 0, 0)");
+        c.fillStyle = rg2;
+        c.fillRect(0, 0, W, H);
+
+        // Subtle neon grid
+        c.save();
+        c.strokeStyle = "rgba(86, 214, 255, 0.08)";
+        c.lineWidth = 1.5;
+        for (let gx = 90; gx < W; gx += 90) {
+          c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, H); c.stroke();
+        }
+        for (let gy = 90; gy < H; gy += 90) {
+          c.beginPath(); c.moveTo(0, gy); c.lineTo(W, gy); c.stroke();
+        }
+        c.restore();
+
+        // Decorative 2.5D neon stack blocks behind bottom-center
+        c.save();
+        c.globalAlpha = 0.28;
+        const decoWidths = [340, 300, 260, 224, 192, 162];
+        for (let i = 0; i < decoWidths.length; i++) {
+          const bw = decoWidths[i];
+          drawCardMiniBlock(c, (W - bw) * 0.5, 1085 - i * 44, bw, 36, (192 + i * 24) % 360);
+        }
+        c.restore();
+
+        // Outer neon frame
+        c.save();
+        drawRoundRectPath(c, 42, 42, W - 84, H - 84, 48);
+        c.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        c.lineWidth = 2.5;
+        c.stroke();
+        c.restore();
+
+        // 2) Top Header: Official team-nb-logo.png + NEON STACK · 네온 스택
+        const logoImg = await loadLocalLogoImage();
+        if (logoImg) {
+          const lh = 96;
+          const lw = Math.round((logoImg.naturalWidth / Math.max(1, logoImg.naturalHeight)) * lh);
+          c.drawImage(logoImg, (W - lw) * 0.5, 86, lw, lh);
+        }
+
+        c.textAlign = "center";
+        c.fillStyle = "rgba(145, 245, 255, 0.88)";
+        c.font = "800 28px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        c.fillText("NEON STACK · 네온 스택", W * 0.5, logoImg ? 232 : 176);
+
+        // 3) Center Hero Glass Panel
+        const cardX = 88, cardY = 278, cardW = W - 176, cardH = 690;
+        c.save();
+        drawRoundRectPath(c, cardX, cardY, cardW, cardH, 42);
+        const panelGrad = c.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+        panelGrad.addColorStop(0, "rgba(18, 28, 60, 0.88)");
+        panelGrad.addColorStop(1, "rgba(10, 15, 36, 0.92)");
+        c.fillStyle = panelGrad;
+        c.fill();
+        c.strokeStyle = "rgba(255, 255, 255, 0.18)";
+        c.lineWidth = 2.5;
+        c.stroke();
+        c.restore();
+
+        // Difficulty Badge
+        const diffLabel = `${diff.label} 모드`;
+        c.font = "800 32px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        const dw = c.measureText(diffLabel).width + 64;
+        drawRoundRectPath(c, (W - dw) * 0.5, cardY + 52, dw, 62, 31);
+        c.fillStyle = dc.bg;
+        c.fill();
+        c.strokeStyle = dc.bd;
+        c.lineWidth = 2.5;
+        c.stroke();
+        c.fillStyle = dc.fg;
+        c.fillText(diffLabel, W * 0.5, cardY + 94);
+
+        // NEW BEST! Badge (when isNewBest)
+        if (isNewBest && score > 0) {
+          const nbText = "★ NEW BEST! ★";
+          c.font = "900 30px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+          const nbw = c.measureText(nbText).width + 58;
+          drawRoundRectPath(c, (W - nbw) * 0.5, cardY + 132, nbw, 54, 27);
+          c.fillStyle = "rgba(255, 217, 102, 0.22)";
+          c.fill();
+          c.strokeStyle = "rgba(255, 217, 102, 0.8)";
+          c.lineWidth = 2.5;
+          c.stroke();
+          c.fillStyle = "#ffe074";
+          c.fillText(nbText, W * 0.5, cardY + 169);
+        }
+
+        // Giant Current Floor Record (e.g. "48단")
+        c.save();
+        c.shadowColor = "rgba(62, 243, 255, 0.55)";
+        c.shadowBlur = 32;
+        c.fillStyle = "#ffffff";
+        c.font = "900 172px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        c.fillText(`${currentFloor}단`, W * 0.5, cardY + 372);
+        c.restore();
+
+        c.fillStyle = "rgba(208, 226, 255, 0.78)";
+        c.font = "700 30px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        c.fillText("이번 기록 도달 높이", W * 0.5, cardY + 426);
+
+        // 3 Stat Boxes (점수 / 최고 기록 / 최대 콤보)
+        const boxY = cardY + 478;
+        const boxH = 158;
+        const gap = 22;
+        const boxW = (cardW - 88 - gap * 2) / 3;
+        const stats = [
+          { label: "점수", value: `${score}`, color: "#ffffff" },
+          { label: "최고 기록", value: `${diffBestFloor}단`, sub: `${diffBestScore}점`, color: "#ffd966" },
+          { label: "최대 콤보", value: `${maxCombo}`, color: "#3ef3ff" }
+        ];
+        stats.forEach((st, idx) => {
+          const bx = cardX + 44 + idx * (boxW + gap);
+          drawRoundRectPath(c, bx, boxY, boxW, boxH, 26);
+          c.fillStyle = "rgba(255, 255, 255, 0.06)";
+          c.fill();
+          c.strokeStyle = "rgba(255, 255, 255, 0.12)";
+          c.lineWidth = 2;
+          c.stroke();
+
+          const cx = bx + boxW * 0.5;
+          c.fillStyle = "rgba(210, 226, 255, 0.72)";
+          c.font = "700 24px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+          c.fillText(st.label, cx, boxY + 46);
+
+          c.fillStyle = st.color;
+          c.font = "900 50px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+          c.fillText(st.value, cx, boxY + 108);
+
+          if (st.sub) {
+            c.fillStyle = "rgba(255, 217, 102, 0.75)";
+            c.font = "700 20px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+            c.fillText(st.sub, cx, boxY + 138);
+          }
+        });
+
+        // 4) Bottom Challenge Prompt + Game URL + Copyright
+        c.fillStyle = "#eaf6ff";
+        c.font = "800 34px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        c.fillText("내 기록을 깰 수 있을까? 한 손 원탭 도전!", W * 0.5, 1094);
+
+        // URL Pill
+        c.font = "700 26px -apple-system, BlinkMacSystemFont, sans-serif";
+        const urlW = c.measureText(GAME_SHARE_URL).width + 64;
+        drawRoundRectPath(c, (W - urlW) * 0.5, 1134, urlW, 56, 28);
+        c.fillStyle = "rgba(62, 243, 255, 0.14)";
+        c.fill();
+        c.strokeStyle = "rgba(62, 243, 255, 0.45)";
+        c.lineWidth = 2;
+        c.stroke();
+        c.fillStyle = "#8ef6ff";
+        c.fillText(GAME_SHARE_URL, W * 0.5, 1171);
+
+        c.fillStyle = "rgba(210, 226, 255, 0.68)";
+        c.font = "700 24px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif";
+        c.fillText("© 2026 TEAM N.B", W * 0.5, 1254);
+
+        return cardCanvas;
+      }
+
+      function canvasToPngBlob(cardCanvas) {
+        return new Promise((resolve) => {
+          if (cardCanvas.toBlob) {
+            cardCanvas.toBlob((blob) => resolve(blob), "image/png");
+          } else {
+            try {
+              const dataUrl = cardCanvas.toDataURL("image/png");
+              const bin = atob(dataUrl.split(",")[1]);
+              const arr = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+              resolve(new Blob([arr], { type: "image/png" }));
+            } catch (_) {
+              resolve(null);
+            }
+          }
+        });
+      }
+
+      async function copyTextSilently(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+
+      async function shareRecordCard() {
+        if (shareBusy) return;
+        shareBusy = true;
+        const prevText = shareBtn.textContent;
+        shareBtn.disabled = true;
+        shareBtn.textContent = "카드 생성중...";
+
+        try {
+          const currentFloor = Math.max(0, stack.length - 1);
+          const diffLabel = getDiff().label;
+          const shareText = `[네온 스택] ${diffLabel} ${currentFloor}단 (${score}점) 달성! 내 기록에 도전해 보세요! ${GAME_SHARE_URL}`;
+          const cardCanvas = await renderRecordCardCanvas();
+          const blob = await canvasToPngBlob(cardCanvas);
+
+          if (blob && typeof File === "function") {
+            const pngFile = new File([blob], "neon-stack-record.png", { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [pngFile] }) && navigator.share) {
+              try {
+                await navigator.share({
+                  title: "네온 스택 기록 인증",
+                  text: shareText,
+                  url: GAME_SHARE_URL,
+                  files: [pngFile]
+                });
+                return;
+              } catch (err) {
+                // User cancelled native share sheet -> return silently with no error toast
+                if (err && err.name === "AbortError") return;
+              }
+            }
+          }
+
+          // Fallback: auto-download PNG + copy share text/URL silently
+          if (blob && typeof URL !== "undefined" && URL.createObjectURL) {
+            try {
+              const objUrl = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = objUrl;
+              a.download = "neon-stack-record.png";
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 1500);
+            } catch (_) {}
+          }
+          await copyTextSilently(shareText);
+          showSfxToast("이미지 저장 + 링크 복사 완료!");
+        } catch (_) {
+          // Never interrupt gameplay with share errors
+        } finally {
+          shareBtn.disabled = false;
+          shareBtn.textContent = prevText;
+          shareBusy = false;
+        }
+      }
+
+      bindTap(shareBtn, () => {
+        shareRecordCard();
       });
 
       bindTap(gameoverHomeBtn, () => {
